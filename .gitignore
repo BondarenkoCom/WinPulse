@@ -1,0 +1,8 @@
+WinPulse_Report_*.zip
+.WinPulse_*/
+reports/
+*.partial.zip
+WinPulse_AI_Report.json
+SUMMARY.md
+telemetry/
+diagnostics/
