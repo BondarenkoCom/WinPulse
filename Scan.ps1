@@ -61,6 +61,11 @@ function Collect([string]$Name,[scriptblock]$Body) {
     try {
         & $Body | ForEach-Object { if ($null -ne $_) { $rows.Add($_) } }
         if ($rows.Count -eq 0) { $status='no_data' }
+        elseif ($Name -eq 'storage_reliability') {
+            $failed = @($rows.ToArray() | Where-Object status -eq 'unavailable').Count
+            if ($failed -eq $rows.Count) { $status='unavailable' }
+            elseif ($failed -gt 0) { $status='partial' }
+        }
     } catch {
         $status = if ($rows.Count) {'partial'} else {'unavailable'}
         $errors = @(@{type=$_.Exception.GetType().Name;category=[string]$_.CategoryInfo.Category})
@@ -148,7 +153,7 @@ function Software {
         }
     }
 }
-Clear-Host
+try { Clear-Host } catch { }
 Write-Host @'
  __      __ _       ____        _          
  \ \    / /(_)     |  _ \ _   _| |___  ___ 
