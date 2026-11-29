@@ -4,7 +4,7 @@
 
 **Portable Windows diagnostics. AI-ready evidence. Zero installation.**
 
-[![Version](https://img.shields.io/badge/version-0.1.0-0891b2)](https://github.com/BondarenkoCom/WinPulse)
+[![Version](https://img.shields.io/badge/version-0.1.1-0891b2)](https://github.com/BondarenkoCom/WinPulse)
 [![Windows](https://img.shields.io/badge/platform-Windows-0078D4)](#requirements)
 [![PowerShell](https://img.shields.io/badge/PowerShell-5.1-5391FE)](#requirements)
 [![Windows smoke](https://github.com/BondarenkoCom/WinPulse/actions/workflows/windows-smoke.yml/badge.svg)](https://github.com/BondarenkoCom/WinPulse/actions/workflows/windows-smoke.yml)
@@ -20,7 +20,7 @@ WinPulse is a lightweight, portable diagnostic utility for investigating slow, u
 
 Instead of automatically "optimizing" your PC, WinPulse helps you gather evidence about what may be causing the problem. Review the report yourself, send it to a trusted technician, or give it to an AI assistant or coding agent for further analysis.
 
-**Early development:** v0.1.0 is an initial implementation. Compatibility and diagnostic accuracy are not yet established across real Windows hardware.
+**Early development:** v0.1.1 is an early diagnostic-only release. Compatibility and diagnostic accuracy are not yet established across real Windows hardware.
 
 ## Why WinPulse?
 
@@ -54,7 +54,7 @@ Illustrative output only, not measurements from a real computer:
      W I N D O W S   D I A G N O S T I C S
      [ LOCAL ] [ READ-ONLY ] [ AI EXPORT ]
 
-[14:30:00] WinPulse 0.1.0 | PowerShell 5.1 | Elevated: True
+[14:30:00] WinPulse 0.1.1 | PowerShell 5.1 | Elevated: True
 [14:30:00] SCAN  os
 [14:30:01] SUCCESS     os (1 records, 420 ms)
 [14:30:01] SCAN  logical_disks
@@ -193,7 +193,7 @@ If a drive may be failing, prioritize backing up important data. Do not use this
 - Event collection is bounded to the most recent 2,000 matching events per log, with aggregated and recent subsets.
 - Startup and installed software inventories are not exhaustive; this is not a malware scanner.
 - Discrete snapshots can miss short spikes, and scanning itself consumes resources.
-- No filesystem tree analysis, repair mode, graphical dashboard or overall health score in v0.1.0.
+- No filesystem tree analysis, repair mode, graphical dashboard or overall health score in v0.1.1.
 
 A successful collector means data was returned, not that the subsystem is healthy. A missing result is not a pass.
 
@@ -219,7 +219,7 @@ Run the Windows smoke test from the repository root:
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\Smoke.ps1
 ~~~
 
-The test checks script parsing, a real short scan, core collectors, CPU/memory telemetry, archive structure, JSON/JSONL parsing and manifest file sizes and hashes. GitHub Actions is configured to run this test on a Windows runner. Check the [workflow results](https://github.com/BondarenkoCom/WinPulse/actions) for the latest CI status. CI does not substitute for testing on a physical machine.
+The test checks script parsing, a real short scan, core collectors, CPU/memory telemetry, archive structure, JSON/JSONL parsing and manifest file sizes and hashes. The smoke test also covers default report output beside the script when launched from another working directory and from a folder containing Unicode characters, spaces and brackets. GitHub Actions is configured to run this test on a Windows runner. Check the [workflow results](https://github.com/BondarenkoCom/WinPulse/actions) for the latest CI status. CI does not substitute for testing on a physical machine.
 
 ### Roadmap
 
@@ -235,6 +235,11 @@ The test checks script parsing, a real short scan, core collectors, CPU/memory t
 - [ ] Expand tested diagnostic rules and report validation
 
 The roadmap is provisional. The current project focuses on diagnostics, not automatic repair.
+
+## Changelog
+
+- **0.1.1:** Resolve the default output directory from the actual script file at runtime rather than a parameter default; use literal filesystem paths and add portable-path regression coverage and error-line diagnostics.
+- **0.1.0:** Initial portable diagnostic scanner and AI-ready ZIP export.
 
 ## Feedback
 
