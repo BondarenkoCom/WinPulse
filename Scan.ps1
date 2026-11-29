@@ -4,11 +4,11 @@ param(
     [ValidateRange(2,120)][int]$Samples = 12,
     [ValidateRange(1,60)][int]$IntervalSeconds = 5,
     [ValidateRange(1,30)][int]$EventDays = 7,
-    [string]$OutputDirectory = $PSScriptRoot
+    [string]$OutputDirectory
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
-$version = '0.1.0'
+$version = '0.1.1'
 $schema = '1.0.0'
 $started = [DateTime]::UtcNow
 $scanId = [guid]::NewGuid().ToString('N')
@@ -169,13 +169,23 @@ Say 'Reports include software and process names. Review before sharing.' 'Yellow
 if(-not $isAdmin){Say 'Standard user mode: some storage, security and log checks may be unavailable.' 'Yellow'}
 $stage=$null; $tempZip=$null
 try {
-    $out=[IO.Path]::GetFullPath($OutputDirectory)
-    if(-not (Test-Path -LiteralPath $out -PathType Container)){throw 'Output directory does not exist.'}
+    # Resolve the actual script file at runtime, not in the parameter default.
+    $scriptFile = Get-Item -LiteralPath $PSCommandPath -ErrorAction Stop
+    $scriptDirectory = $scriptFile.Directory.FullName
+    if ([string]::IsNullOrWhiteSpace($OutputDirectory)) {
+        $OutputDirectory = $scriptDirectory
+    }
+    $target = Get-Item -LiteralPath $OutputDirectory -ErrorAction Stop
+    if ($target -isnot [IO.DirectoryInfo]) {
+        throw 'Output directory must be an existing filesystem directory.'
+    }
+    $out = $target.FullName
+    Say 'Output directory resolved. Preparing report.' 'DarkCyan'
     $base='WinPulse_Report_{0}_{1}' -f $started.ToString('yyyyMMdd_HHmmss'),$scanId.Substring(0,8)
     $stage=Join-Path $out ('.WinPulse_'+$scanId)
     $zip=Join-Path $out ($base+'.zip')
     $tempZip=Join-Path $out ($base+'.partial.zip')
-    New-Item -ItemType Directory -Path $stage -ErrorAction Stop | Out-Null
+    [void][IO.Directory]::CreateDirectory($stage)
     Collect 'os' {
         Cim 'Win32_OperatingSystem' | ForEach-Object {
             @{caption=(Label $_.Caption);version=$_.Version;build=$_.BuildNumber;architecture=$_.OSArchitecture;last_boot_utc=(DateUtc $_.LastBootUpTime);total_memory_mib=[math]::Round($_.TotalVisibleMemorySize/1024,1);free_memory_mib=[math]::Round($_.FreePhysicalMemory/1024,1);system_drive=$_.SystemDrive}
@@ -266,12 +276,13 @@ try {
     $report=[ordered]@{schema_version=$schema;tool_version=$version;scan_id=$scanId;started_at_utc=$started.ToString('o');finished_at_utc=(Stamp);elevated=$isAdmin;units=@{mib='2^20 bytes';gib='2^30 bytes';pct='percent';cpu_process='normalized across logical processors';disk_busy='Windows counter, may exceed 100';time='UTC ISO 8601'};privacy=@{mode='minimized';raw_event_messages=$false;command_lines=$false;file_contents=$false;network_upload=$false;review_required=$true};modules=$modules;findings=@($findings.ToArray());performance_samples=@($telemetry.ToArray())}
     Say 'EXPORT: structured report, telemetry and AI context.' 'White'
     $diag=Join-Path $stage 'diagnostics'; $tel=Join-Path $stage 'telemetry'
-    New-Item -ItemType Directory -Path $diag,$tel | Out-Null
+    [void][IO.Directory]::CreateDirectory($diag)
+    [void][IO.Directory]::CreateDirectory($tel)
     WriteJson (Join-Path $stage 'WinPulse_AI_Report.json') $report
     foreach($name in $modules.Keys){WriteJson (Join-Path $diag ($name+'.json')) $modules[$name]}
     $lines=@($telemetry | ForEach-Object {ConvertTo-Json -InputObject $_ -Depth 12 -Compress})
     [IO.File]::WriteAllLines((Join-Path $tel 'performance.jsonl'),[string[]]$lines,$encoding)
-    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'AI_CONTEXT.md') -Destination $stage
+    Copy-Item -LiteralPath (Join-Path $scriptDirectory 'AI_CONTEXT.md') -Destination $stage
     $summary=@('# WinPulse diagnostic summary','',('Scan: '+$scanId),('Elevated: '+$isAdmin),('Samples: '+$telemetry.Count),'','## Findings')
     if(-not $findings.Count){$summary+='No threshold findings; this does NOT establish a healthy system.'}
     foreach($f in $findings){$summary+=('- [{0}] {1}: {2}' -f $f.severity,$f.id,$f.message)}
@@ -297,6 +308,7 @@ try {
     exit 0
 }catch{
     Say ('FAILED: '+$_.Exception.Message) 'Red'
+    Say ('ERROR ID: {0} | script line: {1}' -f $_.FullyQualifiedErrorId,$_.InvocationInfo.ScriptLineNumber) 'Red'
     exit 1
 }finally{
     if($stage -and (Test-Path -LiteralPath $stage)){Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue}
