@@ -20,6 +20,8 @@ try {
     if($m.scan_id -ne $r.scan_id -or $r.schema_version -ne '1.0.0'){throw 'Manifest/report mismatch'}
     if(@($r.performance_samples).Count -ne 2){throw 'Expected 2 samples'}
     if(-not $r.modules.os -or -not $r.modules.logical_disks -or -not $r.modules.performance){throw 'Missing modules'}
+    if($r.modules.os.status -ne 'success' -or $r.modules.logical_disks.status -ne 'success'){throw 'Core Windows collectors failed'}
+    if(-not @($r.performance_samples | Where-Object {$null -ne $_.cpu -and $null -ne $_.memory}).Count){throw 'No usable CPU/memory telemetry'}
     $lines=@(Get-Content -LiteralPath (Join-Path $extract 'telemetry/performance.jsonl') -Encoding UTF8)
     if($lines.Count -ne 2){throw 'JSONL length mismatch'}
     foreach($line in $lines){[void]($line | ConvertFrom-Json)}
