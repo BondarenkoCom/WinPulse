@@ -1,0 +1,16 @@
+name: Windows smoke
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test portable diagnostic export
+        shell: powershell
+        run: .\tests\Smoke.ps1
