@@ -30,5 +30,26 @@ try {
         if((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant() -ne $file.sha256){throw "Hash mismatch: $($file.path)"}
         if((Get-Item -LiteralPath $path).Length -ne $file.bytes){throw "Size mismatch: $($file.path)"}
     }
-    Write-Host 'PASS: parser, scan, ZIP, JSONL, manifest and SHA256' -ForegroundColor Green
+    # Regression: launch without OutputDirectory from a different working directory.
+    # Build Unicode characters programmatically for Windows PowerShell 5.1 source encoding.
+    $unicode = -join ([char[]]@(0x0422,0x0435,0x0441,0x0442))
+    $portable = Join-Path $out ('WinPulse '+$unicode+' [portable]')
+    [void][IO.Directory]::CreateDirectory($portable)
+    foreach($file in @('Scan.ps1','AI_CONTEXT.md','RunScan.bat')){
+        Copy-Item -LiteralPath (Join-Path $root $file) -Destination (Join-Path $portable $file)
+    }
+    Push-Location -LiteralPath $out
+    try {
+        & "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File (Join-Path $portable 'Scan.ps1') -Samples 2 -IntervalSeconds 1 -EventDays 1
+        if($LASTEXITCODE -ne 0){throw 'Default-output portable regression failed'}
+    } finally { Pop-Location }
+    $portableZip=@(Get-ChildItem -LiteralPath $portable -Filter 'WinPulse_Report_*.zip')
+    if($portableZip.Count -ne 1){throw 'Default report must be beside the script'}
+    if(@(Get-ChildItem -LiteralPath $portable -Force).Count -ne 4){throw 'Unexpected portable staging files'}
+    if(@(Get-ChildItem -LiteralPath $out -Filter 'WinPulse_Report_*.zip').Count -ne 1){throw 'Report leaked into working directory'}
+    $archive=[IO.Compression.ZipFile]::OpenRead($portableZip[0].FullName)
+    try {
+        if(-not $archive.GetEntry('manifest.json') -or -not $archive.GetEntry('AI_CONTEXT.md')){throw 'Default report is incomplete'}
+    } finally { $archive.Dispose() }
+    Write-Host 'PASS: parser, scan, ZIP, JSONL, manifest, SHA256 and portable default path' -ForegroundColor Green
 }finally{Remove-Item -LiteralPath $out -Recurse -Force -ErrorAction SilentlyContinue}
